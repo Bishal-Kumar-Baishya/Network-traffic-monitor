@@ -2,27 +2,47 @@ import psutil
 import datetime
 import time
 import argparse
+import colorama
+
+colorama.init(autoreset=True)
 
 def get_connection():
-    result = psutil.net_connections()
-    for sconn in result:
-        if sconn.raddr != () and sconn.raddr.ip == "127.0.0.1":
-            continue
-        if sconn.raddr == ():
-            print(f"LOCAL: {sconn.laddr.ip}:{sconn.laddr.port} | REMOTE: N/A | STATUS: {sconn.status} | PID: {sconn.pid} | Process: {get_process_name(sconn.pid)}")
-        else:
-            print(f"LOCAL: {sconn.laddr.ip}:{sconn.laddr.port} | REMOTE: {sconn.raddr.ip}:{sconn.raddr.port} | STATUS: {sconn.status} | PID: {sconn.pid} | Process: {get_process_name(sconn.pid)}")
-    log_connections(result)
+    try:
+        result = psutil.net_connections()
+        for sconn in result:
+            if sconn.raddr != () and sconn.raddr.ip == "127.0.0.1":
+                continue
+            if sconn.raddr == ():
+                print(f"LOCAL: {sconn.laddr.ip}:{sconn.laddr.port} | REMOTE: N/A | STATUS: {sconn.status} | PID: {sconn.pid} | Process: {get_process_name(sconn.pid)}")
+
+            else:
+                print(f"LOCAL: {sconn.laddr.ip}:{sconn.laddr.port} | REMOTE: {sconn.raddr.ip}:{sconn.raddr.port} | STATUS: {sconn.status} | PID: {sconn.pid} | Process: {get_process_name(sconn.pid)}")
+                
+                if is_suspicious(sconn):
+                    print(colorama.Style.BRIGHT + colorama.Fore.RED + "[ALERT] Suspicious connection detected!")
+
+        log_connections(result)
+
+    except Exception as e:
+        print(f"Error retrieving connections: {e}")
+        return
+
 
 def log_connections(logs):
     with open("network_log.txt", "a") as f:
         for sconn in logs:
-            if sconn.raddr != () and sconn.raddr.ip == "127.0.0.1":
+            try:
+                if sconn.raddr != () and sconn.raddr.ip == "127.0.0.1":
+                    continue
+                if sconn.raddr == ():
+                    f.write(f"TIME: {datetime.datetime.now()} | LOCAL: {sconn.laddr.ip}:{sconn.laddr.port} | REMOTE: N/A | STATUS: {sconn.status} | PID: {sconn.pid} | Process: {get_process_name(sconn.pid)}\n")
+                else:
+                    f.write(f"TIME: {datetime.datetime.now()} | LOCAL: {sconn.laddr.ip}:{sconn.laddr.port} | REMOTE: {sconn.raddr.ip}:{sconn.raddr.port} | STATUS: {sconn.status} | PID: {sconn.pid} | Process: {get_process_name(sconn.pid)}\n")
+                    if is_suspicious(sconn):
+                        f.write("[ALERT] Suspicious connection detected!\n")
+            except Exception as e:
+                print(f"Error retrieving connections: {e}")
                 continue
-            if sconn.raddr == ():
-                f.write(f"TIME: {datetime.datetime.now()} | LOCAL: {sconn.laddr.ip}:{sconn.laddr.port} | REMOTE: N/A | STATUS: {sconn.status} | PID: {sconn.pid} | Process: {get_process_name(sconn.pid)}\n")
-            else:
-                f.write(f"TIME: {datetime.datetime.now()} | LOCAL: {sconn.laddr.ip}:{sconn.laddr.port} | REMOTE: {sconn.raddr.ip}:{sconn.raddr.port} | STATUS: {sconn.status} | PID: {sconn.pid} | Process: {get_process_name(sconn.pid)}\n")
 
 def get_process_name(pid):
     try:
@@ -30,6 +50,15 @@ def get_process_name(pid):
         return prcss
     except:
         return "Unknown"
+    
+def is_suspicious(sconn):
+    safe_ports = [80, 443, 22, 53]
+    safe_process = ["chrome.exe", "msedge.exe", "brave.exe"]
+
+    if sconn.status == "ESTABLISHED":
+        if (sconn.raddr.port not in safe_ports) or (get_process_name(sconn.pid) not in safe_process):
+            return True
+        return False
 
 def main():
     parser = argparse.ArgumentParser()
