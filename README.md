@@ -2,7 +2,7 @@
 A lightweight Python tool that monitors your system's active network connections in real time.
 
 ## How to run
-Install psutil module by running in terminal:- `pip install psutil` , and 'pip install colorama', then:-
+Install psutil module by running in terminal:- `pip install psutil` , and `pip install colorama`, then:-
 
 - python network_monitor.py --interval `your value`
 
